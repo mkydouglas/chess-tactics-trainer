@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chess Position Scanner</title><link rel="stylesheet" href="/static/style.css?v=3">
+  <title>Chess Position Scanner</title><link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 <body>
 <main>
@@ -13,8 +13,8 @@
       <input id="file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" required>
       <label for="top-left">Top-left square in the image</label>
       <select id="top-left" name="top_left">
-        <option value="a1" selected>a1 (ranks reversed)</option>
-        <option value="a8">a8 (standard)</option>
+        <option value="a8" selected>a8 (standard)</option>
+        <option value="a1">a1 (ranks reversed)</option>
         <option value="h1">h1 (board rotated 180°)</option>
       </select>
       <button>Analyze file</button>
@@ -24,9 +24,37 @@
   <section class="workspace">
     <div><div id="board" aria-label="Interactive chessboard"></div><div class="controls"><button id="flip">Flip board</button><button id="clear">Clear board</button><button id="start">Starting position</button></div></div>
     <aside class="panel"><h2>Position editor</h2><p>Choose a piece, then click a square to place it. Select an occupied square and choose “Remove”. Drag pieces to move them.</p>
-      <div id="palette"></div><button id="remove" class="secondary">Remove piece</button><button id="save">Save position</button>
+      <label for="side-to-move">Side to move</label>
+      <select id="side-to-move" required>
+        <option value="" disabled>Choose a side</option>
+        <option value="w" selected>White</option>
+        <option value="b">Black</option>
+      </select>
+      <div id="palette"></div><button id="remove" class="secondary">Remove piece</button>
+      <fieldset id="game-details">
+        <legend>Game details</legend>
+        <div class="game-fields">
+          <label>White player <input name="white_player" maxlength="160"></label>
+          <label>Black player <input name="black_player" maxlength="160"></label>
+          <label>Location <input name="location" maxlength="160"></label>
+          <label>Date <input name="date" maxlength="64"></label>
+          <label class="game-evaluation">Printed evaluation
+            <select name="evaluation">
+              <option value="">Unknown</option>
+              <option value="=">= Equal</option>
+              <option value="+=">⩲ Slight advantage for White</option>
+              <option value="=+">⩱ Slight advantage for Black</option>
+              <option value="±">± Clear advantage for White</option>
+              <option value="∓">∓ Clear advantage for Black</option>
+              <option value="+-">+− Decisive advantage for White</option>
+              <option value="-+">−+ Decisive advantage for Black</option>
+            </select>
+          </label>
+        </div>
+      </fieldset>
+      <button id="save">Save position</button>
       <h2>Saved positions</h2><ul id="positions"></ul>
     </aside>
   </section>
-</main><script src="/static/app.js?v=3"></script>
+</main><script src="/static/app.js?v=5"></script>
 </body></html>

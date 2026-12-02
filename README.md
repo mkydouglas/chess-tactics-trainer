@@ -4,15 +4,29 @@ A small FastAPI application for uploading chess board images/PDFs, recognizing a
 
 ## Run locally
 
+Set up the virtual environment once:
+
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Start the server from the project directory:
+
+```bash
+./run.sh
 ```
 
 Open http://127.0.0.1:8000. Uploads are processed in memory and are not written to disk. ChessTal runs locally; its CNN dependencies, including TensorFlow and OpenCV, may take time and disk space to install. Positions are stored in `positions.sqlite3`; set `CHESS_DB_PATH` to change the database location.
 
 ## Recognition status
 
-Recognition uses the open-source ChessTal CNN and board slicer. The first page of a PDF or uploaded image is processed in memory. The resulting board is editable; review it before saving because recognition can misclassify pieces. Side to move and castling rights cannot be inferred from a static diagram, so they default to white to move and no castling rights. Uploaded files and recognition debug crops are not stored.
+Recognition uses the open-source ChessTal CNN and board slicer. The first page of a PDF or uploaded image is processed in memory. Review the board before saving because recognition can misclassify pieces. Castling rights default to none. Uploaded files and recognition debug crops are not stored.
+
+Include the header and footer around a printed diagram. For layouts such as `pretas_jogam.jpg`, the scanner reads both player names, the location and date from the header, and the side to move and printed evaluation from the footer. `1. ?` indicates White to move and `1... ?` indicates Black to move. For example, `−+` records a decisive advantage for Black. You can edit the detected details before saving. The app stores them alongside the FEN and restores them when you reopen the position.
+
+On Ubuntu or Debian, install [Tesseract OCR](https://tesseract-ocr.github.io/tessdoc/Installation.html) and its English data for text recognition.
+
+```bash
+sudo apt install tesseract-ocr tesseract-ocr-eng
+```
