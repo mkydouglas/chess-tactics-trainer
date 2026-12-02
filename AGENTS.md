@@ -14,11 +14,14 @@
 
 ## Coding Style
 
-Use four spaces and `snake_case` for Python functions and variables. Use two spaces and `camelCase` in vanilla JavaScript modules. Reuse the shared board renderer and keep chess rules on the server. FastAPI serves templates and static assets directly.
+Use four spaces and `snake_case` for Python functions and variables. Use two spaces and `camelCase` in vanilla JavaScript modules. Reuse the shared board renderer and keep chess rules on the server. Training replays moves from the saved FEN through `POST /api/positions/{position_id}/play`. Keep that endpoint read-only with respect to saved positions.
 
 ## Testing
 
-The repository has no configured test runner or coverage target. Run `.venv/bin/python -m compileall -q app` for Python syntax and `node --input-type=module --check < app/static/home.js` for JavaScript syntax. Repeat the JavaScript check for each changed module. For scanner changes, verify an upload, save, and reopen in the editor. For training changes, verify a legal capture, an illegal move, and that restarting restores the saved FEN.
+Verification uses syntax checks and browser smoke tests. Run `.venv/bin/python -m compileall -q app` and `node --input-type=module --check < app/static/home.js`. Repeat the JavaScript check for each changed module.
+
+- Scanner changes should cover uploading, saving, and reopening a position. For batch changes, verify that each board keeps its own annotations.
+- Training changes should cover legal captures, rejected moves, and restart. For game-end changes, verify that an ordinary check stays distinct from checkmate and that restart clears the mate highlight.
 
 ## Commits and Pull Requests
 
