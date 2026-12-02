@@ -23,6 +23,10 @@ Open http://127.0.0.1:8000. Uploads are processed in memory and are not written 
 
 Recognition uses the open-source ChessTal CNN and board slicer. The first page of a PDF or uploaded image is processed in memory. Review the board before saving because recognition can misclassify pieces. Castling rights default to none. Uploaded files and recognition debug crops are not stored.
 
+Upload a page with several separated, rectangular diagrams to scan them together. Use **Detected position** to review each diagram and **Save all positions** to save the remaining positions together. Each diagram keeps its own board, side to move, and game details.
+
+When a page has a shared heading above a horizontal rule, the scanner reads the difficulty on the left and the tactical theme on the right. Both values are stored with each position. You can enter or correct them under **Game details** and apply the same values to the unsaved positions in the current upload.
+
 Include the header and footer around a printed diagram. For layouts such as `pretas_jogam.jpg`, the scanner reads both player names, the location and date from the header, and the side to move and printed evaluation from the footer. `1. ?` indicates White to move and `1... ?` indicates Black to move. For example, `−+` records a decisive advantage for Black. You can edit the detected details before saving. The app stores them alongside the FEN and restores them when you reopen the position.
 
 On Ubuntu or Debian, install [Tesseract OCR](https://tesseract-ocr.github.io/tessdoc/Installation.html) and its English data for text recognition.

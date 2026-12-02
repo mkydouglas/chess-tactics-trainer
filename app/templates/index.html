@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chess Position Scanner</title><link rel="stylesheet" href="/static/style.css?v=4">
+  <title>Chess Position Scanner</title><link rel="stylesheet" href="/static/style.css?v=6">
 </head>
 <body>
 <main>
-  <header><h1>Chess Position Scanner</h1><p>Upload a board image, review the position, then save it.</p></header>
+  <header><h1>Chess Position Scanner</h1><p>Upload an image or PDF, review the detected positions, then save them.</p></header>
   <section class="panel">
     <form id="upload-form">
       <label for="file">Board image or PDF</label>
@@ -17,9 +17,14 @@
         <option value="a1">a1 (ranks reversed)</option>
         <option value="h1">h1 (board rotated 180°)</option>
       </select>
-      <button>Analyze file</button>
+      <button id="analyze-file">Analyze file</button>
     </form>
     <p id="status" role="status">Recognition is experimental. You can set up or correct the position on the board.</p>
+    <div id="imported-positions" hidden>
+      <label for="imported-position">Detected position</label>
+      <select id="imported-position"></select>
+      <button id="save-all" type="button">Save all positions</button>
+    </div>
   </section>
   <section class="workspace">
     <div><div id="board" aria-label="Interactive chessboard"></div><div class="controls"><button id="flip">Flip board</button><button id="clear">Clear board</button><button id="start">Starting position</button></div></div>
@@ -38,6 +43,8 @@
           <label>Black player <input name="black_player" maxlength="160"></label>
           <label>Location <input name="location" maxlength="160"></label>
           <label>Date <input name="date" maxlength="64"></label>
+          <label>Difficulty <input name="difficulty" maxlength="80"></label>
+          <label class="game-theme">Tactical theme <input name="tactical_theme" maxlength="160"></label>
           <label class="game-evaluation">Printed evaluation
             <select name="evaluation">
               <option value="">Unknown</option>
@@ -51,10 +58,11 @@
             </select>
           </label>
         </div>
+        <button id="apply-classification" class="secondary" type="button" hidden>Apply difficulty and theme to unsaved positions</button>
       </fieldset>
       <button id="save">Save position</button>
       <h2>Saved positions</h2><ul id="positions"></ul>
     </aside>
   </section>
-</main><script src="/static/app.js?v=5"></script>
+</main><script src="/static/app.js?v=7"></script>
 </body></html>

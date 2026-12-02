@@ -1,6 +1,13 @@
 const boardEl=document.querySelector('#board'), statusEl=document.querySelector('#status');
 const sideToMoveEl = document.querySelector('#side-to-move');
 const metadataFields = [...document.querySelectorAll('#game-details [name]')];
+const importsEl = document.querySelector('#imported-positions');
+const importSelect = document.querySelector('#imported-position');
+const saveButton = document.querySelector('#save');
+const saveAllButton = document.querySelector('#save-all');
+const analyzeButton = document.querySelector('#analyze-file');
+const applyClassificationButton = document.querySelector('#apply-classification');
+let imports = [], activeImport = null;
 const glyph={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 let squares=Array(64).fill(null), selected=null, chosen='P', flipped=false;
 const choices=['K','Q','R','B','N','P','k','q','r','b','n','p'];
@@ -37,14 +44,100 @@ function render() {
   }
 }
 function clickSquare(i){if(selected!==null){if(selected!==i){squares[i]=squares[selected];squares[selected]=null}selected=null}else if(squares[i])selected=i;else squares[i]=chosen;render()}
-function fen() {
+function fen(side) {
   const rows = [];
   for (let rank = 7; rank >= 0; rank--) {
     const row = squares.slice(rank * 8, rank * 8 + 8);
     rows.push(row.map(piece => piece ?? '1').join('').replace(/1+/g, run => run.length));
   }
-  return `${rows.join('/')} ${sideToMoveEl.value} - - 0 1`;
+  return `${rows.join('/')} ${side} - - 0 1`;
 }
+
+function editorPosition() {
+  const side = sideToMoveEl.value || null;
+  return {
+    fen: fen(side ?? 'w'),
+    side_to_move: side,
+    metadata: Object.fromEntries(metadataFields.map(field => [field.name, field.value.trim()])),
+  };
+}
+
+function playerNames(metadata) {
+  return [metadata?.white_player, metadata?.black_player].filter(Boolean).join(' – ');
+}
+
+function importLabel(position, index) {
+  const players = playerNames(position.metadata);
+  return players ? `${index + 1}. ${players}` : `Position ${index + 1}`;
+}
+
+function keepImportEdits() {
+  if (activeImport === null) return;
+  const previous = imports[activeImport];
+  const current = editorPosition();
+  if (previous.fen === current.fen && previous.side_to_move === current.side_to_move &&
+      metadataFields.every(field => (previous.metadata?.[field.name] ?? '') === current.metadata[field.name])) return;
+  imports[activeImport] = current;
+  importSelect.options[activeImport + 1].textContent = importLabel(current, activeImport);
+}
+
+function showImport(index) {
+  const position = imports[index];
+  activeImport = index;
+  applyClassificationButton.hidden = false;
+  importSelect.value = String(index);
+  loadFen(position.fen, position.side_to_move === null, position.metadata);
+  const turnMessage = position.side_to_move === null ? ' Choose a side to move before saving.' : '';
+  statusEl.textContent = `Position ${index + 1} of ${imports.length}.${turnMessage}`;
+}
+
+function openPosition(value, metadata) {
+  keepImportEdits();
+  activeImport = null;
+  applyClassificationButton.hidden = true;
+  importSelect.value = '';
+  loadFen(value, false, metadata);
+}
+
+function loadRecognition(result) {
+  const positions = result.positions ?? [result];
+  imports = positions.length > 1 ? positions : [];
+  activeImport = null;
+  applyClassificationButton.hidden = true;
+  importSelect.replaceChildren(new Option('Select a position', ''));
+  importsEl.hidden = imports.length === 0;
+  if (imports.length === 0) {
+    const [position] = positions;
+    loadFen(position.fen, position.side_to_move === null, position.metadata);
+    statusEl.textContent = position.message;
+    return;
+  }
+  imports.forEach((position, index) => importSelect.add(new Option(importLabel(position, index), index)));
+  showImport(0);
+  statusEl.textContent = `${imports.length} positions detected. Review each one before saving.`;
+}
+
+importSelect.addEventListener('change', () => {
+  keepImportEdits();
+  if (importSelect.value !== '') {
+    showImport(Number(importSelect.value));
+  } else if (activeImport !== null) {
+    importSelect.value = String(activeImport);
+  }
+});
+
+applyClassificationButton.onclick = () => {
+  if (activeImport === null || saveButton.disabled) return;
+  keepImportEdits();
+  const { difficulty, tactical_theme } = imports[activeImport].metadata;
+  const pending = imports.filter(position => !position.saved);
+  for (const position of pending) {
+    position.metadata = { ...position.metadata, difficulty, tactical_theme };
+  }
+  statusEl.textContent = pending.length
+    ? 'Difficulty and tactical theme applied to unsaved positions.'
+    : 'All imported positions are already saved.';
+};
 
 function loadFen(value, sideToMoveMissing = false, metadata = {}) {
   const [placement, side] = value.split(' ');
@@ -89,35 +182,72 @@ for (const piece of choices) {
 render();
 document.querySelector('#upload-form').addEventListener('submit', async event => {
   event.preventDefault();
+  if (analyzeButton.disabled) return;
   const data = new FormData(event.currentTarget);
   statusEl.textContent = 'Reading file…';
+  analyzeButton.disabled = true;
   try {
     const response = await fetch('/api/recognize', { method: 'POST', body: data });
     const result = await response.json();
     if (!response.ok) throw Error(result.detail || 'Could not analyze file');
-    loadFen(result.fen, result.side_to_move === null, result.metadata);
-    statusEl.textContent = result.message;
+    loadRecognition(result);
   } catch (error) {
     statusEl.textContent = error.message;
+  } finally {
+    analyzeButton.disabled = false;
   }
 });
-document.querySelector('#remove').onclick=()=>{if(selected!==null){squares[selected]=null;selected=null;render()}else statusEl.textContent='Select a piece on the board first.'};document.querySelector('#clear').onclick=()=>loadFen('8/8/8/8/8/8/8/8 w - - 0 1');document.querySelector('#start').onclick=()=>loadFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');document.querySelector('#flip').onclick=()=>{flipped=!flipped;render()};
-document.querySelector('#save').onclick = async () => {
-  if (!sideToMoveEl.reportValidity()) return;
-  const metadata = Object.fromEntries(metadataFields.map(field => [field.name, field.value.trim()]));
+document.querySelector('#remove').onclick=()=>{if(selected!==null){squares[selected]=null;selected=null;render()}else statusEl.textContent='Select a piece on the board first.'};document.querySelector('#clear').onclick=()=>openPosition('8/8/8/8/8/8/8/8 w - - 0 1');document.querySelector('#start').onclick=()=>openPosition('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');document.querySelector('#flip').onclick=()=>{flipped=!flipped;render()};
+
+async function savePositions(positions, batch) {
+  saveButton.disabled = true;
+  saveAllButton.disabled = true;
   try {
-    const response = await fetch('/api/positions', {
+    const payload = positions.map(({ fen, metadata }) => ({ fen, metadata }));
+    const response = await fetch(batch ? '/api/positions/batch' : '/api/positions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fen: fen(), metadata }),
+      body: JSON.stringify(batch ? payload : payload[0]),
     });
     const result = await response.json();
     if (!response.ok) throw Error(result.detail);
-    statusEl.textContent = 'Position saved.';
+    positions.forEach(position => { position.saved = true; });
+    statusEl.textContent = positions.length === 1 ? 'Position saved.' : `${positions.length} positions saved.`;
     loadPositions();
   } catch (error) {
     statusEl.textContent = `Could not save: ${error.message}`;
+  } finally {
+    saveButton.disabled = false;
+    saveAllButton.disabled = false;
   }
+}
+
+saveButton.onclick = () => {
+  if (saveButton.disabled || !sideToMoveEl.reportValidity()) return;
+  keepImportEdits();
+  const position = activeImport === null ? editorPosition() : imports[activeImport];
+  if (position.saved) {
+    statusEl.textContent = 'This position is already saved.';
+    return;
+  }
+  return savePositions([position], false);
+};
+
+saveAllButton.onclick = () => {
+  if (saveAllButton.disabled) return;
+  keepImportEdits();
+  const missingTurn = imports.findIndex(position => !position.saved && position.side_to_move === null);
+  if (missingTurn !== -1) {
+    showImport(missingTurn);
+    sideToMoveEl.reportValidity();
+    return;
+  }
+  const pending = imports.filter(position => !position.saved);
+  if (pending.length === 0) {
+    statusEl.textContent = 'All imported positions are already saved.';
+    return;
+  }
+  return savePositions(pending, true);
 };
 async function loadPositions() {
   const response = await fetch('/api/positions');
@@ -127,12 +257,11 @@ async function loadPositions() {
   for (const item of items) {
     const entry = document.createElement('li');
     const link = document.createElement('a');
-    const players = [item.metadata?.white_player, item.metadata?.black_player].filter(Boolean);
     link.href = '#';
-    link.textContent = players.length ? players.join(' – ') : item.fen;
+    link.textContent = playerNames(item.metadata) || item.fen;
     link.onclick = event => {
       event.preventDefault();
-      loadFen(item.fen, false, item.metadata);
+      openPosition(item.fen, item.metadata);
     };
     entry.append(link);
     list.append(entry);

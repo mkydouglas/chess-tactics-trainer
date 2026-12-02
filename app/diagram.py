@@ -1,12 +1,20 @@
+from __future__ import annotations
+
 import re
 import shutil
 import subprocess
 import unicodedata
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from PIL import Image, ImageOps, ImageStat
 from pydantic import BaseModel, Field
 
+from app.board_regions import Bounds
 from app.turn import SideToMove, footer_start, ocr_footer, read_side_to_move, side_from_notation
+
+if TYPE_CHECKING:
+    import numpy as np
 
 
 EVALUATIONS = ("=", "+=", "=+", "±", "∓", "+-", "-+")
@@ -22,6 +30,58 @@ class DiagramMetadata(BaseModel):
     location: str = Field(default="", max_length=160)
     date: str = Field(default="", max_length=64)
     evaluation: str = Field(default="", max_length=16)
+    difficulty: str = Field(default="", max_length=80)
+    tactical_theme: str = Field(default="", max_length=160)
+
+
+@dataclass(frozen=True)
+class PageHeader:
+    bottom: int = 0
+    difficulty: str = ""
+    tactical_theme: str = ""
+
+
+def read_page_header(gray: np.ndarray, boards: list[Bounds]) -> PageHeader:
+    import numpy as np
+
+    if not boards:
+        return PageHeader()
+    first = min(boards, key=lambda bounds: bounds[1])
+    square = max(1, round((first[3] - first[1]) / 8))
+    left = min(bounds[0] for bounds in boards)
+    right = max(bounds[2] for bounds in boards)
+    above = gray[:max(0, first[1] - square // 2), left:right]
+    if not above.size:
+        return PageHeader()
+
+    ink = above < np.percentile(above, 75) - 40
+    rules = ink.mean(axis=1) >= 0.7
+    edges = np.flatnonzero(np.diff(np.r_[False, rules, False]))
+    split = (right - left) // 2
+    for start, end in zip(edges[::2], edges[1::2], strict=True):
+        if start < square // 2 or end - start > max(4, square // 4):
+            continue
+        top = max(0, start - 2 * square)
+        # Require text on both sides of a wide rule before treating it as a shared heading.
+        if not all(0.002 <= region.mean() < 0.45 for region in (ink[top:start, :split], ink[top:start, split:])):
+            continue
+
+        padding = square // 2
+        region = Image.fromarray(gray[top:start, max(0, left - padding):right + padding])
+        middle = (left + right) // 2 - max(0, left - padding)
+        heading_left = region.crop((0, 0, middle, region.height))
+        heading_right = region.crop((middle, 0, region.width, region.height))
+        tesseract = shutil.which("tesseract")
+        scale = max(1, min(3, 72 / square))
+        difficulty = " ".join(read_region(tesseract, heading_left, "7", scale).split())
+        tactical_theme = " ".join(read_region(tesseract, heading_right, "7", scale).split())
+        tactical_theme = re.sub(r"^[a-z0-9][.)]?\s+(?=[A-Z])", "", tactical_theme)
+        return PageHeader(
+            bottom=int(end),
+            difficulty=difficulty[:80] if any(char.isalpha() for char in difficulty) else "",
+            tactical_theme=tactical_theme[:160] if any(char.isalpha() for char in tactical_theme) else "",
+        )
+    return PageHeader()
 
 
 def parse_header(text: str) -> DiagramMetadata:
@@ -37,6 +97,9 @@ def parse_header(text: str) -> DiagramMetadata:
         if any(letter.isalpha() for letter in line):
             player_lines.append(line)
 
+    # OCR can read a short exercise number on its own line as a letter.
+    if len(player_lines) > 1 and re.fullmatch(r"[,; ]*[A-Za-z][,; ]*", player_lines[0]):
+        player_lines.pop(0)
     players = " ".join(player_lines)
     names = re.fullmatch(r"(.+?)\s*(?:[–—−]|\s-\s)\s*(.+)", players)
     if names and all(any(char.isalpha() for char in name) for name in names.groups()):
@@ -50,21 +113,21 @@ def parse_evaluation(text: str) -> str:
     return symbol if symbol in EVALUATIONS else ""
 
 
-def ink_components(image: Image.Image):
+def ink_components(image: Image.Image, threshold: int = 175):
     import cv2
     import numpy as np
 
     gray = ImageOps.autocontrast(image)
     if ImageStat.Stat(gray).median[0] < 128:
         gray = ImageOps.invert(gray)
-    ink = (np.asarray(gray) < 175).astype(np.uint8)
+    ink = (np.asarray(gray) < threshold).astype(np.uint8)
     _, _, stats, _ = cv2.connectedComponentsWithStats(ink)
-    return sorted(tuple(map(int, part)) for part in stats[1:] if part[4] >= 2)
+    return ink, sorted(tuple(map(int, part)) for part in stats[1:] if part[4] >= 2)
 
 
 def side_from_printed_marker(image: Image.Image) -> SideToMove | None:
     # The small dots survive even in scans where OCR reads the whole marker as a letter.
-    parts = ink_components(image)
+    _, parts = ink_components(image)
     tall = [part for part in parts if part[3] >= 5]
     if len(tall) < 2:
         return None
@@ -94,6 +157,30 @@ def side_from_printed_marker(image: Image.Image) -> SideToMove | None:
         if abs((middle - first) - (last - middle)) <= size * 0.25:
             return "b"
     return "w" if len(punctuation) == 1 else None
+
+
+def decisive_evaluation_from_ink(image: Image.Image) -> str:
+    if image.height < 2 or image.width < 2:
+        return ""
+    for threshold in (175, 155):
+        ink, parts = ink_components(image, threshold)
+        if len(parts) != 2:
+            continue
+        plus, dash = sorted(parts, key=lambda part: part[3], reverse=True)
+        x, y, width, height, _ = plus
+        dash_x, dash_y, dash_width, dash_height, _ = dash
+        if height < 5 or not 0.65 <= width / height <= 1.4:
+            continue
+        if dash_height > height / 3 or not 0.6 <= dash_width / width <= 1.5:
+            continue
+        if abs((y + height / 2) - (dash_y + dash_height / 2)) > height / 4:
+            continue
+        if not (x + width <= dash_x or dash_x + dash_width <= x):
+            continue
+        cross = ink[y:y + height, x:x + width]
+        if cross.sum(axis=0).max() >= 0.8 * height and cross.sum(axis=1).max() >= 0.7 * width:
+            return "+-" if x < dash_x else "-+"
+    return ""
 
 
 def read_region(tesseract: str | None, region: Image.Image, mode: str, scale: float) -> str:
@@ -145,6 +232,8 @@ def read_annotations(
         full_footer = read_region(tesseract, footer, "7", scale).strip().split()
         if full_footer:
             metadata.evaluation = parse_evaluation(full_footer[-1])
+    if not metadata.evaluation:
+        metadata.evaluation = decisive_evaluation_from_ink(evaluation_region)
     return side, metadata
 
 
@@ -173,7 +262,8 @@ def correct_printed_piece_colors(pieces, tiles):
     # This correction applies to monochrome diagrams with alternating hatched squares.
     texture = sorted(float(np.median(group)) for group in corner_texture)
     tone = sorted(float(np.median(group)) for group in corner_brightness)
-    if texture[1] < 14 or texture[0] > texture[1] / 3 or tone[1] - tone[0] < 35:
+    # Rasterizing a PDF can soften the hatch lines while preserving their contrast to the flat squares.
+    if texture[1] < 8 or texture[0] > texture[1] / 3 or tone[1] - tone[0] < 35:
         return pieces
 
     corrected = pieces.copy()

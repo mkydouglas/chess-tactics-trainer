@@ -66,6 +66,15 @@
   margin-top: 4px;
 }
 
+.game-theme,
 .game-evaluation {
   grid-column: 1 / -1;
+}
+
+#apply-classification {
+  margin: 10px 0 0;
+}
+
+#imported-position {
+  max-width: 100%;
 }
