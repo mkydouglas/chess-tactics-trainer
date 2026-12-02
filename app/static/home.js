@@ -100,7 +100,8 @@ function openPosition(position, title, button) {
   button.setAttribute('aria-current', 'true');
   gameTitle.textContent = title;
   selectedSquare = null;
-  activeGame = { id: position.id, fen: position.fen, moves: [], legalMoves: [], pending: false };
+  activeGame = { id: position.id, fen: position.fen, moves: [], legalMoves: [], checkmateSquare: null, pending: false };
+  statusEl.classList.remove('checkmate-status');
   statusEl.textContent = 'Carregando posição…';
   renderBoard();
   updateGame(activeGame, []);
@@ -119,7 +120,7 @@ function gameStatus(state) {
   if (!state.playable) return 'Esta posição precisa ser revisada no editor antes de jogar.';
   if (state.outcome?.reason === 'CHECKMATE') {
     const winner = state.outcome.result === '1-0' ? 'brancas' : 'pretas';
-    return `Xeque-mate. Vitória das ${winner}.`;
+    return `Xeque-mate! Vitória das ${winner}.`;
   }
   if (state.outcome) return drawReasons[state.outcome.reason] || 'Partida encerrada.';
   const side = state.fen.split(' ')[1] === 'w' ? 'Brancas' : 'Pretas';
@@ -139,11 +140,16 @@ async function updateGame(game, moves) {
     if (game !== activeGame) return;
     game.fen = state.fen;
     game.legalMoves = state.legal_moves;
+    game.checkmateSquare = state.checkmate_square;
     game.moves = moves;
     selectedSquare = null;
+    statusEl.classList.toggle('checkmate-status', Boolean(game.checkmateSquare));
     statusEl.textContent = gameStatus(state);
   } catch (error) {
-    if (game === activeGame) statusEl.textContent = error.message;
+    if (game === activeGame) {
+      statusEl.classList.remove('checkmate-status');
+      statusEl.textContent = error.message;
+    }
   } finally {
     game.pending = false;
     if (game === activeGame) {
@@ -179,8 +185,11 @@ function renderBoard() {
     square.type = 'button';
     square.className = `square ${squareColor(index)}`;
     square.dataset.square = name;
-    square.setAttribute('aria-label', squareLabel(name, piece));
+    const isMated = name === activeGame.checkmateSquare;
+    const label = squareLabel(name, piece);
+    square.setAttribute('aria-label', isMated ? `${label} em xeque-mate` : label);
     square.setAttribute('aria-pressed', String(name === selectedSquare));
+    if (isMated) square.classList.add('checkmate-square');
     if (name === selectedSquare) square.classList.add('selected');
     if (targets.has(name)) square.classList.add(piece ? 'capture-target' : 'move-target');
     showPiece(square, piece, true);

@@ -240,7 +240,10 @@ def play_position(position_id: str, game: PlayPosition):
     if not board.is_valid():
         if game.moves:
             raise HTTPException(422, "A posição precisa ser revisada no editor antes de jogar.")
-        return {"fen": board.fen(), "playable": False, "legal_moves": [], "check": False, "outcome": None}
+        return {
+            "fen": board.fen(), "playable": False, "legal_moves": [], "check": False,
+            "outcome": None, "checkmate_square": None,
+        }
 
     outcome = board.outcome()
     for ply, uci in enumerate(game.moves, start=1):
@@ -255,10 +258,12 @@ def play_position(position_id: str, game: PlayPosition):
         board.push(move)
         outcome = board.outcome()
 
+    mated_king = board.king(board.turn) if outcome and outcome.termination == chess.Termination.CHECKMATE else None
     return {
         "fen": board.fen(),
         "playable": True,
         "legal_moves": [] if outcome else [move.uci() for move in board.legal_moves],
         "check": board.is_check(),
         "outcome": {"result": outcome.result(), "reason": outcome.termination.name} if outcome else None,
+        "checkmate_square": chess.square_name(mated_king) if mated_king is not None else None,
     }

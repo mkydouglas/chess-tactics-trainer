@@ -1,0 +1,25 @@
+# Repository Guidelines
+
+## Project Structure
+
+- `app/main.py` contains FastAPI routes, SQLite persistence, and server-side move validation with python-chess.
+- `app/board_regions.py`, `app/diagram.py`, and `app/turn.py` locate boards and read printed annotations. Recognition uses ChessTal and Tesseract.
+- `app/templates/index.html` is the training home. `app/templates/editor.html` serves `/editor`. In `app/static/`, `home.js` drives training, `app.js` drives the editor, and `chessboard.js` shares board rendering helpers. Styles and the FreeSerif SVG sprite also live there.
+
+## Local Development
+
+- `python3 -m venv .venv` creates the virtual environment. Run `.venv/bin/python -m pip install -r requirements.txt` to install dependencies.
+- `./run.sh` starts Uvicorn with reload at `http://127.0.0.1:8000`. See `README.md` for the Tesseract setup needed for text recognition.
+- `CHESS_DB_PATH=/tmp/chess-tactics-check.sqlite3 ./run.sh --port 8001` starts a server with a separate database for testing.
+
+## Coding Style
+
+Use four spaces and `snake_case` for Python functions and variables. Use two spaces and `camelCase` in vanilla JavaScript modules. Reuse the shared board renderer and keep chess rules on the server. FastAPI serves templates and static assets directly.
+
+## Testing
+
+The repository has no configured test runner or coverage target. Run `.venv/bin/python -m compileall -q app` for Python syntax and `node --input-type=module --check < app/static/home.js` for JavaScript syntax. Repeat the JavaScript check for each changed module. For scanner changes, verify an upload, save, and reopen in the editor. For training changes, verify a legal capture, an illegal move, and that restarting restores the saved FEN.
+
+## Commits and Pull Requests
+
+Follow the recent history with a short English subject in the imperative, such as `Add tactical theme home and legal move training`. Describe the behavior change and checks performed in the PR, link related issues when available, and include screenshots for visible changes. Keep local databases and sample uploads out of the commit.
