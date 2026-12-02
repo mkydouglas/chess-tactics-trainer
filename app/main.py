@@ -47,6 +47,11 @@ def home():
     return FileResponse(ROOT / "app/templates/index.html")
 
 
+@app.get("/editor")
+def editor():
+    return FileResponse(ROOT / "app/templates/editor.html")
+
+
 def image_from_upload(data: bytes, filename: str) -> Image.Image:
     if filename.lower().endswith(".pdf"):
         try:
@@ -218,3 +223,42 @@ def list_positions():
     with connect() as db:
         rows = db.execute("SELECT id, fen, created_at, metadata FROM positions ORDER BY created_at DESC").fetchall()
     return [{**dict(row), "metadata": DiagramMetadata.model_validate_json(row["metadata"])} for row in rows]
+
+
+class PlayPosition(BaseModel):
+    moves: list[str] = Field(default_factory=list)
+
+
+@app.post("/api/positions/{position_id}/play")
+def play_position(position_id: str, game: PlayPosition):
+    with connect() as db:
+        position = db.execute("SELECT fen FROM positions WHERE id = ?", (position_id,)).fetchone()
+    if position is None:
+        raise HTTPException(404, "Posição não encontrada.")
+
+    board = chess.Board(position["fen"])
+    if not board.is_valid():
+        if game.moves:
+            raise HTTPException(422, "A posição precisa ser revisada no editor antes de jogar.")
+        return {"fen": board.fen(), "playable": False, "legal_moves": [], "check": False, "outcome": None}
+
+    outcome = board.outcome()
+    for ply, uci in enumerate(game.moves, start=1):
+        if outcome:
+            raise HTTPException(400, "A partida já terminou.")
+        try:
+            move = board.parse_uci(uci)
+            if not move:
+                raise ValueError("Null move")
+        except ValueError as exc:
+            raise HTTPException(400, f"Lance inválido no turno {ply}.") from exc
+        board.push(move)
+        outcome = board.outcome()
+
+    return {
+        "fen": board.fen(),
+        "playable": True,
+        "legal_moves": [] if outcome else [move.uci() for move in board.legal_moves],
+        "check": board.is_check(),
+        "outcome": {"result": outcome.result(), "reason": outcome.termination.name} if outcome else None,
+    }

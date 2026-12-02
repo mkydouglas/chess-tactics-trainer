@@ -21,6 +21,8 @@ Start the server from the project directory:
 
 Open http://127.0.0.1:8000. Uploads are processed in memory and are not written to disk. ChessTal runs locally; its CNN dependencies, including TensorFlow and OpenCV, may take time and disk space to install. Positions are stored in `positions.sqlite3`; set `CHESS_DB_PATH` to change the database location.
 
+The home page groups saved positions by tactical theme. Positions without a theme appear under **Outros**. Choose a position to play legal moves for both sides, or open **Abrir editor** to scan or edit positions. Training moves do not change the saved setup.
+
 ## Recognition status
 
 Recognition uses the open-source ChessTal CNN and board slicer. The first page of a PDF or uploaded image is processed in memory. Review the board before saving because recognition can misclassify pieces. Castling rights default to none. Uploaded files and recognition debug crops are not stored.

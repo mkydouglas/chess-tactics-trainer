@@ -1,68 +1,47 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chess Position Scanner</title><link rel="stylesheet" href="/static/style.css?v=10">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Treino de tática</title>
+  <link rel="stylesheet" href="/static/style.css?v=11">
 </head>
 <body>
-<main>
-  <header><h1>Chess Position Scanner</h1><p>Upload an image or PDF, review the detected positions, then save them.</p></header>
-  <section class="panel">
-    <form id="upload-form">
-      <label for="file">Board image or PDF</label>
-      <input id="file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" required>
-      <label for="top-left">Top-left square in the image</label>
-      <select id="top-left" name="top_left">
-        <option value="a8" selected>a8 (standard)</option>
-        <option value="a1">a1 (ranks reversed)</option>
-        <option value="h1">h1 (board rotated 180°)</option>
-      </select>
-      <button id="analyze-file">Analyze file</button>
-    </form>
-    <p id="status" role="status">Recognition is experimental. You can set up or correct the position on the board.</p>
-    <div id="imported-positions" hidden>
-      <label for="imported-position">Detected position</label>
-      <select id="imported-position"></select>
-      <button id="save-all" type="button">Save all positions</button>
+<main class="training-home">
+  <header class="home-header">
+    <h1>Treino de tática</h1>
+    <a class="button-link" href="/editor">Abrir editor</a>
+  </header>
+
+  <section id="themes-view" aria-labelledby="themes-title">
+    <h2 id="themes-title" tabindex="-1">Temas táticos</h2>
+    <p id="themes-status" role="status">Carregando temas…</p>
+    <ul id="theme-wall" class="theme-wall"></ul>
+  </section>
+
+  <section id="theme-view" aria-labelledby="theme-title" hidden>
+    <button id="back-to-themes" class="back-to-themes" type="button">← Voltar aos temas</button>
+    <h2 id="theme-title" tabindex="-1"></h2>
+    <div class="training-layout">
+      <div class="training-game">
+        <h3 id="game-title"></h3>
+        <p id="game-status" role="status"></p>
+        <div id="play-board" class="chessboard" role="group" aria-label="Tabuleiro de treino"></div>
+        <button id="reset-game" type="button" class="reset-game">Reiniciar posição</button>
+      </div>
+      <aside class="training-positions" aria-labelledby="positions-title">
+        <h3 id="positions-title">Posições</h3>
+        <ul id="theme-positions"></ul>
+      </aside>
     </div>
   </section>
-  <section class="workspace">
-    <div><div id="board" aria-label="Interactive chessboard"></div><div class="controls"><button id="flip">Flip board</button><button id="clear">Clear board</button><button id="start">Starting position</button></div></div>
-    <aside class="panel"><h2>Position editor</h2><p>Choose a piece, then click a square to place it. Select an occupied square and choose “Remove”. Drag pieces to move them.</p>
-      <label for="side-to-move">Side to move</label>
-      <select id="side-to-move" required>
-        <option value="" disabled>Choose a side</option>
-        <option value="w" selected>White</option>
-        <option value="b">Black</option>
-      </select>
-      <div id="palette"></div><button id="remove" class="secondary">Remove piece</button>
-      <fieldset id="game-details">
-        <legend>Game details</legend>
-        <div class="game-fields">
-          <label>White player <input name="white_player" maxlength="160"></label>
-          <label>Black player <input name="black_player" maxlength="160"></label>
-          <label>Location <input name="location" maxlength="160"></label>
-          <label>Date <input name="date" maxlength="64"></label>
-          <label>Difficulty <input name="difficulty" maxlength="80"></label>
-          <label class="game-theme">Tactical theme <input name="tactical_theme" maxlength="160"></label>
-          <label class="game-evaluation">Printed evaluation
-            <select name="evaluation">
-              <option value="">Unknown</option>
-              <option value="=">= Equal</option>
-              <option value="+=">⩲ Slight advantage for White</option>
-              <option value="=+">⩱ Slight advantage for Black</option>
-              <option value="±">± Clear advantage for White</option>
-              <option value="∓">∓ Clear advantage for Black</option>
-              <option value="+-">+− Decisive advantage for White</option>
-              <option value="-+">−+ Decisive advantage for Black</option>
-            </select>
-          </label>
-        </div>
-        <button id="apply-classification" class="secondary" type="button" hidden>Apply difficulty and theme to unsaved positions</button>
-      </fieldset>
-      <button id="save">Save position</button>
-      <h2>Saved positions</h2><ul id="positions"></ul>
-    </aside>
-  </section>
-</main><script src="/static/app.js?v=11"></script>
-</body></html>
+
+  <dialog id="promotion" aria-labelledby="promotion-title">
+    <h2 id="promotion-title">Promover peão</h2>
+    <div id="promotion-choices"></div>
+    <form method="dialog"><button type="submit" class="secondary">Cancelar</button></form>
+  </dialog>
+</main>
+<script type="module" src="/static/home.js"></script>
+</body>
+</html>

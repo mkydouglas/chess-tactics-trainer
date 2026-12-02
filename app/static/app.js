@@ -1,3 +1,5 @@
+import { pieceLabel, playerNames, showPiece, squareColor, squareIndex, squaresFromFen } from './chessboard.js';
+
 const boardEl=document.querySelector('#board'), statusEl=document.querySelector('#status');
 const sideToMoveEl = document.querySelector('#side-to-move');
 const metadataFields = [...document.querySelectorAll('#game-details [name]')];
@@ -8,39 +10,15 @@ const saveAllButton = document.querySelector('#save-all');
 const analyzeButton = document.querySelector('#analyze-file');
 const applyClassificationButton = document.querySelector('#apply-classification');
 let imports = [], activeImport = null;
-const pieceNames = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
-const svgNamespace = 'http://www.w3.org/2000/svg';
 let squares=Array(64).fill(null), selected=null, chosen='P', flipped=false;
 const choices=['K','Q','R','B','N','P','k','q','r','b','n','p'];
-
-function pieceLabel(piece) {
-  const kind = piece.toUpperCase();
-  return `${piece === kind ? 'White' : 'Black'} ${pieceNames[kind]}`;
-}
-
-function showPiece(element, piece) {
-  if (!piece) return;
-
-  const icon = document.createElementNS(svgNamespace, 'svg');
-  const reference = document.createElementNS(svgNamespace, 'use');
-  const kind = piece.toUpperCase();
-  const side = piece === kind ? 'white' : 'black';
-  icon.classList.add('piece-icon');
-  icon.setAttribute('role', 'img');
-  icon.setAttribute('aria-label', pieceLabel(piece));
-  reference.setAttribute('href', `/static/chess-pieces.svg?v=2#${side}-${pieceNames[kind]}`);
-  icon.append(reference);
-  element.append(icon);
-}
 
 function render() {
   boardEl.innerHTML = '';
   for (let visualIndex = 0; visualIndex < 64; visualIndex++) {
-    const rankDescending = (7 - Math.floor(visualIndex / 8)) * 8 + visualIndex % 8;
-    const index = flipped ? 63 - rankDescending : rankDescending;
-    const rank = Math.floor(index / 8), file = index % 8;
+    const index = squareIndex(visualIndex, flipped);
     const square = document.createElement('div');
-    square.className = `square ${(rank + file) % 2 ? 'light' : 'dark'}`;
+    square.className = `square ${squareColor(index)}`;
     if (selected === index) square.classList.add('selected');
     square.dataset.i = index;
     showPiece(square, squares[index]);
@@ -76,10 +54,6 @@ function editorPosition() {
     side_to_move: side,
     metadata: Object.fromEntries(metadataFields.map(field => [field.name, field.value.trim()])),
   };
-}
-
-function playerNames(metadata) {
-  return [metadata?.white_player, metadata?.black_player].filter(Boolean).join(' – ');
 }
 
 function importLabel(position, index) {
@@ -156,22 +130,11 @@ applyClassificationButton.onclick = () => {
 };
 
 function loadFen(value, sideToMoveMissing = false, metadata = {}) {
-  const [placement, side] = value.split(' ');
+  const [, side] = value.split(' ');
   sideToMoveEl.value = sideToMoveMissing ? '' : side;
   for (const field of metadataFields) field.value = metadata[field.name] ?? '';
-  squares = Array(64).fill(null);
+  squares = squaresFromFen(value);
   selected = null;
-  let rank = 7, file = 0;
-  for (const character of placement) {
-    if (character === '/') {
-      rank--;
-      file = 0;
-    } else if (/[1-8]/.test(character)) {
-      file += Number(character);
-    } else if (pieceNames[character.toUpperCase()]) {
-      squares[rank * 8 + file++] = character;
-    }
-  }
   render();
 }
 const palette = document.querySelector('#palette');
