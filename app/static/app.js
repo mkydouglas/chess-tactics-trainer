@@ -8,13 +8,29 @@ const saveAllButton = document.querySelector('#save-all');
 const analyzeButton = document.querySelector('#analyze-file');
 const applyClassificationButton = document.querySelector('#apply-classification');
 let imports = [], activeImport = null;
-const glyph={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+const pieceNames = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+const svgNamespace = 'http://www.w3.org/2000/svg';
 let squares=Array(64).fill(null), selected=null, chosen='P', flipped=false;
 const choices=['K','Q','R','B','N','P','k','q','r','b','n','p'];
+
+function pieceLabel(piece) {
+  const kind = piece.toUpperCase();
+  return `${piece === kind ? 'White' : 'Black'} ${pieceNames[kind]}`;
+}
+
 function showPiece(element, piece) {
   if (!piece) return;
-  element.textContent = glyph[piece];
-  element.classList.add(piece === piece.toUpperCase() ? 'white-piece' : 'black-piece');
+
+  const icon = document.createElementNS(svgNamespace, 'svg');
+  const reference = document.createElementNS(svgNamespace, 'use');
+  const kind = piece.toUpperCase();
+  const side = piece === kind ? 'white' : 'black';
+  icon.classList.add('piece-icon');
+  icon.setAttribute('role', 'img');
+  icon.setAttribute('aria-label', pieceLabel(piece));
+  reference.setAttribute('href', `/static/chess-pieces.svg?v=2#${side}-${pieceNames[kind]}`);
+  icon.append(reference);
+  element.append(icon);
 }
 
 function render() {
@@ -152,24 +168,19 @@ function loadFen(value, sideToMoveMissing = false, metadata = {}) {
       file = 0;
     } else if (/[1-8]/.test(character)) {
       file += Number(character);
-    } else if (glyph[character]) {
+    } else if (pieceNames[character.toUpperCase()]) {
       squares[rank * 8 + file++] = character;
     }
   }
   render();
 }
 const palette = document.querySelector('#palette');
-const pieceNames = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
-
 for (const piece of choices) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'piece-choice';
   showPiece(button, piece);
-  button.textContent += '\uFE0E';
-
-  const side = piece === piece.toUpperCase() ? 'White' : 'Black';
-  button.title = `${side} ${pieceNames[piece.toUpperCase()]}`;
+  button.title = pieceLabel(piece);
   button.setAttribute('aria-label', button.title);
   button.setAttribute('aria-pressed', piece === chosen);
   button.onclick = () => {

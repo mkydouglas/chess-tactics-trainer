@@ -2,6 +2,8 @@
 
 A small FastAPI application for uploading chess board images/PDFs, recognizing a position locally with ChessTal, editing it on an interactive board, and saving confirmed positions as FEN in SQLite.
 
+The board uses the second chess set, FreeSerif, from [Chess symbols.svg by Joaopaulo1511](https://commons.wikimedia.org/wiki/File:Chess_symbols.svg). The symbols were extracted into a local SVG sprite and given an opaque white backing on the white pieces. The adapted sprite is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
 ## Run locally
 
 Set up the virtual environment once:
